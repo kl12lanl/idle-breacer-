@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idle Brick Breaker — Матч с пугами</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background-color: #12161e;
+      color: #f0f4fa;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .game-wrapper {
+      display: flex;
+      gap: 18px;
+      background: #181d27;
+      padding: 18px;
+      border-radius: 14px;
+      border: 2px solid #2e384d;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    canvas {
+      background: #1c222e;
+      border: 2px solid #3c485f;
+      border-radius: 10px;
+      cursor: crosshair;
+      display: block;
+    }
+
+    .sidebar {
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: #1c222e;
+      border: 2px solid #3c485f;
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .stats-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .wave-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .coins {
+      font-size: 19px;
+      font-weight: 700;
+      color: #ffc846;
+    }
+
+    .sub-stats {
+      font-size: 13px;
+      color: #96a2b9;
+    }
+
+    .upgrades {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    button.upgrade-btn {
+      background: #283347;
+      border: 2px solid #485875;
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    button.upgrade-btn:hover:not(:disabled) {
+      background: #324059;
+      border-color: #50b9ff;
+      transform: translateY(-1px);
+    }
+
+    button.upgrade-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button.upgrade-btn:disabled {
+      background: #1f2532;
+      border-color: #323a4b;
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    .btn-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f0f4fa;
+      display: block;
+    }
+
+    .btn-desc {
+      font-size: 12px;
+      color: #96a2b9;
+    }
+
+    .btn-cost {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffc846;
+      background: rgba(255, 200, 70, 0.12);
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .lb-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #55d782;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .live-badge {
+      font-size: 11px;
+      background: rgba(85, 215, 130, 0.15);
+      color: #55d782;
+      padding: 2px 7px;
+      border-radius: 99px;
+      border: 1px solid rgba(85, 215, 130, 0.4);
+    }
+
+    .lb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: #232a38;
+      font-size: 14px;
+    }
+
+    .lb-row.me {
+      background: #293b57;
+      border: 1px solid #50b9ff;
+      font-weight: 700;
+    }
+
+    .lb-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .lb-score {
+      font-weight: 700;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <canvas id="gameCanvas" width="560" height="600"></canvas>
+
+  <div class="sidebar">
+    <!-- Статистика -->
+    <div class="card">
+      <div class="stats-header">
+        <div class="wave-title" id="waveText">Волна: 1</div>
+        <div class="coins" id="coinsText">🪙 25</div>
+      </div>
+      <div class="sub-stats" id="subStatsText">Шаров: 1 | Урон: 5 | Скор.: 4.5</div>
+    </div>
+
+    <!-- Магазин улучшений -->
+    <div class="card upgrades">
+      <button class="upgrade-btn" id="btnAddBall">
+        <div>
+          <span class="btn-title">+1 Обычный шар</span>
+          <span class="btn-desc">Автоматически ломает блоки</span>
+        </div>
+        <span class="btn-cost" id="costBallText">25</span>
+      </button>
+
+      <button class="upgrade-btn" id="btnPower">
+        <div>
+          <span class="btn-title">Усилить урон (+4)</span>
+          <span class="btn-desc">Увеличивает урон шаров и клика</span>
+        </div>
+        <span class="btn-cost" id="costPowerText">30</span>
+      </button>
+
+      <button class="upgrade-btn" id="btnSpeed">
+        <div>
+          <span class="btn-title">Скорость шаров (+0.6)</span>
+          <span class="btn-desc">Быстрее отскакивают от стен</span>
+        </div>
+        <span class="btn-cost" id="costSpeedText">35</span>
+      </button>
+
+      <button class="upgrade-btn" id="btnSniper">
+        <div>
+          <span class="btn-title">+1 Снайпер-шар</span>
+          <span class="btn-desc">Бьёт x2 уроном и наводится</span>
+        </div>
+        <span class="btn-cost" id="costSniperText">90</span>
+      </button>
+    </div>
+
+    <!-- Таблица лидеров с пугами -->
+    <div class="card">
+      <div class="lb-title">
+        <span>Лобби с пугами</span>
+        <span class="live-badge">● LIVE</span>
+      </div>
+      <div class="lb-list" id="leaderboardList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Игровое состояние
+  let level = 1;
+  let coins = 25;
+  let score = 0;
+
+  let ballSpeed = 4.5;
+  let ballPower = 5;
+  let clickPower = 8;
+
+  let costBall = 25;
+  let costPower = 30;
+  let costSpeed = 35;
+  let costSniper = 90;
+
+  let bricks = [];
+  let balls = [];
+  let floatingTexts = [];
+
+  // Пуги (случайные игроки в матче)
+  const pugNames = [
+    'ProBall_99', 'KiberKot', 'ShadowSpin', 'Luna228',
+    'TurboBrick', 'NoName_RU', 'PixelHunter', 'MegaPing',
+    'DarkMaster', 'BallBreaker'
+  ];
+
+  const pugs = pugNames
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 5)
+    .map(name => ({
+      name,
+      score: Math.floor(Math.random() * 35),
+      dps: 4 + Math.random() * 5,
+      color: `hsl(${Math.floor(Math.random() * 360)}, 75%, 65%)`
+    }));
+
+  // Генерация волны блоков
+  function generateWave(lvl) {
+    bricks = [];
+    const cols = 7;
+    const rows = 5;
+    const padX = 18;
+    const padY = 22;
+    const gap = 6;
+    const w = (canvas.width - padX * 2 - gap * (cols - 1)) / cols;
+    const h = 34;
+    const baseHp = Math.floor(10 * Math.pow(1.35, lvl - 1));
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const hp = baseHp + r * lvl * 2;
+        bricks.push({
+          x: padX + c * (w + gap),
+          y: padY + r * (h + gap),
+          w,
+          h,
+          hp,
+          maxHp: hp
+        });
+      }
+    }
+  }
+
+  // Создание шара
+  function spawnBall(type = 'normal') {
+    const angle = -Math.PI / 4 - Math.random() * (Math.PI / 2);
+    const speed = type === 'sniper' ? ballSpeed * 1.15 : ballSpeed;
+    balls.push({
+      x: canvas.width / 2,
+      y: canvas.height - 60,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      r: type === 'sniper' ? 8 : 7,
+      type,
+      color: type === 'sniper' ? '#ff6b8b' : '#50b9ff'
+    });
+  }
+
+  // Всплывающий урон
+  function addFloatingText(x, y, text, color = '#ffffff') {
+    floatingTexts.push({ x, y, text, color, life: 35 });
+  }
+
+  // Клик мышкой по блокам
+  canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    for (const b of bricks) {
+      if (b.hp > 0 && mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+        const dmg = Math.min(b.hp, clickPower);
+        b.hp -= dmg;
+        coins += dmg;
+        score += dmg;
+        addFloatingText(mx, my, `-${dmg}`, '#ffc846');
+        break;
+      }
+    }
+  });
+
+  // Кнопки магазина
+  document.getElementById('btnAddBall').onclick = () => {
+    if (coins >= costBall) {
+      coins -= costBall;
+      costBall = Math.floor(costBall * 1.45);
+      spawnBall('normal');
+    }
+  };
+
+  document.getElementById('btnPower').onclick = () => {
+    if (coins >= costPower) {
+      coins -= costPower;
+      costPower = Math.floor(costPower * 1.5);
+      ballPower += 4;
+      clickPower += 5;
+    }
+  };
+
+  document.getElementById('btnSpeed').onclick = () => {
+    if (coins >= costSpeed) {
+      coins -= costSpeed;
+      costSpeed = Math.round((costSpeed * 1.5));
+      ballSpeed = +(ballSpeed + 0.6).toFixed(1);
+      for (const ball of balls) {
+        const len = Math.hypot(ball.vx, ball.vy);
+        if (len > 0) {
+          const targetSpeed = ball.type === 'sniper' ? ballSpeed * 1.15 : ballSpeed;
+          ball.vx = (ball.vx / len) * targetSpeed;
+          ball.vy = (ball.vy / len) * targetSpeed;
+        }
+      }
+    }
+  };
+
+  document.getElementById('btnSniper').onclick = () => {
+    if (coins >= costSniper) {
+      coins -= costSniper;
+      costSniper = Math.floor(costSniper * 1.65);
+      spawnBall('sniper');
+    }
+  };
+
+  // Физика и логика
+  function update(dt) {
+    // Движение шаров
+    for (const ball of balls) {
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+
+      // Стены
+      if (ball.x - ball.r <= 0) {
+        ball.x = ball.r;
+        ball.vx *= -1;
+      } else if (ball.x + ball.r >= canvas.width) {
+        ball.x = canvas.width - ball.r;
+        ball.vx *= -1;
+}
+if (ball.y - ball.r <= 0) {
+ball.y = ball.r;
+ball.vy *= -1;
+} else if (ball.y + ball.r >= canvas.height) {
+ball.y = canvas.height - ball.r;
+ball.vy *= -1;
+// Снайперский шар при отскоке от пола наводится на живой блок
+if (ball.type === 'sniper') {
+const alive = bricks.filter(b => b.hp > 0);
+if (alive.length > 0) {
+const target = alive[Math.floor(Math.random() * alive.length)];
+const tx = target.x + target.w / 2;
+const ty = target.y + target.h / 2;
+const angle = Math.atan2(ty - ball.y, tx - ball.x);
+const spd = ballSpeed * 1.15;
+ball.vx = Math.cos(angle) * spd;
+ball.vy = Math.sin(angle) * spd;
+}
+}
+}
+// Столкновение с блоками
+for (const b of bricks) {
+if (b.hp <= 0) continue;
+const closestX = Math.max(b.x, Math.min(ball.x, b.x + b.w));
+const closestY = Math.max(b.y, Math.min(ball.y, b.y + b.h));
+const dx = ball.x - closestX;
+const dy = ball.y - closestY;
+if (dx * dx + dy * dy <= ball.r * ball.r) {
+const power = ball.type === 'sniper' ? ballPower * 2 : ballPower;
+const dealt = Math.min(b.hp, power);
+b.hp -= dealt;
+coins += dealt;
+score += dealt;
+if (Math.abs(dx) > Math.abs(dy)) {
+ball.vx *= -1;
+} else {
+ball.vy *= -1;
+}
+break;
+}
+}
+}
+// Проверка зачистки волны
+if (bricks.every(b => b.hp <= 0)) {
+level++;
+const bonus = level * 15;
+coins += bonus;
+addFloatingText(canvas.width / 2 - 40, canvas.height / 2, Волна ${level}! +${bonus}🪙, '#55d782');
+generateWave(level);
+}
+// Прогресс пугов
+for (const pug of pugs) {
+if (Math.random() < 0.015) {
+pug.dps *= 1.07;
+}
+pug.score += pug.dps * dt * (0.7 + Math.random() * 0.6);
+}
+// Всплывающий текст
+for (let i = floatingTexts.length - 1; i >= 0; i--) {
+floatingTexts[i].y -= 0.7;
+floatingTexts[i].life--;
+if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+}
+}
+// Отрисовка
+function draw() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+// Блоки
+for (const b of bricks) {
+if (b.hp <= 0) continue;
+const ratio = b.hp / b.maxHp;
+const r = Math.floor(235 * (1 - ratio) + 65 * ratio);
+const g = Math.floor(85 * (1 - ratio) + 195 * ratio);
+ctx.fillStyle = rgb(${r}, ${g}, 125);
+ctx.beginPath();
+ctx.roundRect(b.x, b.y, b.w, b.h, 6);
+ctx.fill();
+ctx.fillStyle = '#10141c';
+ctx.font = 'bold 14px Segoe UI';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(b.hp, b.x + b.w / 2, b.y + b.h / 2);
+}
+// Шары
+for (const ball of balls) {
+ctx.fillStyle = ball.color;
+ctx.beginPath();
+ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+ctx.fill();
+}
+// Всплывающий урон
+for (const ft of floatingTexts) {
+ctx.globalAlpha = Math.max(0, ft.life / 35);
+ctx.fillStyle = ft.color;
+ctx.font = 'bold 15px Segoe UI';
+ctx.fillText(ft.text, ft.x, ft.y);
+ctx.globalAlpha = 1;
+}
+}
+// Обновление интерфейса и рейтинга пугов
+let uiTimer = 0;
+function updateUI(dt) {
+document.getElementById('waveText').textContent = Волна: ${level};
+document.getElementById('coinsText').textContent = 🪙 ${Math.floor(coins)};
+document.getElementById('subStatsText').textContent =
+Шаров: ${balls.length} | Урон: ${ballPower} | Скор.: ${ballSpeed};
+document.getElementById('costBallText').textContent = costBall;
+document.getElementById('costPowerText').textContent = costPower;
+document.getElementById('costSpeedText').textContent = costSpeed;
+document.getElementById('costSniperText').textContent = costSniper;
+document.getElementById('btnAddBall').disabled = coins < costBall;
+document.getElementById('btnPower').disabled = coins < costPower;
+document.getElementById('btnSpeed').disabled = coins < costSpeed;
+document.getElementById('btnSniper').disabled = coins < costSniper;
+uiTimer += dt;
+if (uiTimer >= 0.25) {
+uiTimer = 0;
+const list = [
+{ name: 'Вы (Игрок)', score: Math.floor(score), color: '#50b9ff', isMe: true },
+...pugs.map(p => ({ name: p.name, score: Math.floor(p.score), color: p.color, isMe: false }))
+].sort((a, b) => b.score - a.score);
+const lbContainer = document.getElementById('leaderboardList');
+lbContainer.innerHTML = list.map((item, idx) => <div class="lb-row ${item.isMe ? 'me' : ''}"> <span class="lb-name"> <span>#${idx + 1}</span> <span class="dot" style="background:${item.color}"></span> <span>${item.name}</span> </span> <span class="lb-score">${item.score}</span> </div>).join('');
+}
+}
+// Главный цикл
+let lastTime = performance.now();
+function loop(now) {
+const dt = (now - lastTime) / 1000;
+lastTime = now;
+update(dt);
+draw();
+updateUI(dt);
+requestAnimationFrame(loop);
+}
+generateWave(level);
+spawnBall('normal');
+requestAnimationFrame(loop);
